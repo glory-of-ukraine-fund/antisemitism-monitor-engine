@@ -26,15 +26,22 @@ CASES = [
     ("Ізраїль не здійснив офіційного визнання Голодомору геноцидом", "israel_only"),
 ]
 
+# Комментарии без слова «евреи», но под постом о ханукии (контекст)
+CTX = [("Окупація .", "A_candidate"), ("Ганьба позор. Тиха окупація.", "A_candidate"),
+       ("Сказали же до последнего украинца, вот и устанавливают потихоньку свои символы", "A_candidate"),
+       ("Be the light — написано на ханукії, яка вам так заважає", "none"),
+       ("А де дозвіл громади міста Києва???", "none")]
+
 # Сравниваем по главному вопросу: антисемитский кандидат (A) или нет.
-ok = 0
-for text, want in CASES:
-    got = classify(text)["category"]
-    hit = (got == "A_candidate") == (want == "A_candidate")
-    ok += hit
-    print(f"{'OK ' if hit else 'MISS'} человек={want:12} словарь={got:12} | {text[:60]}")
-print(f"\nСовпадение с человеком (A / не A): {ok}/{len(CASES)}")
+ok = total = false_a = 0
+for items, ctx in ((CASES, False), (CTX, True)):
+    for text, want in items:
+        got = classify(text, context_jewish=ctx)["category"]
+        hit = (got == "A_candidate") == (want == "A_candidate")
+        ok += hit; total += 1
+        false_a += want != "A_candidate" and got == "A_candidate"
+        print(f"{'OK ' if hit else 'MISS'} {'[контекст] ' if ctx else ''}человек={want:12} словарь={got:12} | {text[:55]}")
+print(f"\nСовпадение с человеком (A / не A): {ok}/{total}")
 # Порог: ложных A на контрречи быть не должно; пропуски сарказма допустимы и видны в выводе.
-false_a = sum(1 for t, w in CASES if w != "A_candidate" and classify(t)["category"] == "A_candidate")
 print(f"Ложных A (контрречь/нейтр. помечены как антисемитизм): {false_a}")
 sys.exit(1 if false_a else 0)

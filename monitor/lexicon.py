@@ -47,8 +47,12 @@ def find(rx, text):
     return sorted({m.group(1).lower() for m in rx.finditer(text or "")})
 
 
-def classify(text):
+def classify(text, context_jewish=False):
+    """context_jewish=True — комментарий под видео/постом о евреях (ханукия и т.п.):
+    тогда «Окупація.» без слова «євреї» тоже считается мотивом (как в кейсе №1)."""
     j, s, t, a, i = (find(r, text) for r in (JEWISH, SLUR, TROPE, ABOUT, ISRAEL))
+    if context_jewish and t and not j:
+        j = ["(контекст)"]
     if s and not a:
         cat = "A_candidate"
     elif j and t and not a:
