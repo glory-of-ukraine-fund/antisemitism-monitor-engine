@@ -98,11 +98,13 @@ def main():
     since = now - dt.timedelta(days=a.days)
     chans = [r for r in csv.DictReader(open(a.channels, encoding="utf-8")) if r.get("username")]
 
-    rows_by_day, status_rows = {}, []
+    rows_by_day, status_rows, scanned = {}, [], set()
     for c in chans:
         st, posts = channel_posts(c["username"].strip().lstrip("@"), since)
         hits = 0
         for p in posts:
+            scanned.add((p["channel"], str(p["post_id"])))
+            rows_by_day.setdefault(p["datetime"][:10], [])
             r = classify(p["text"])
             if r["category"] == "none":
                 continue
@@ -125,12 +127,19 @@ def main():
     fields = ["date", "datetime", "channel", "group", "post_id", "url", "views", "category",
               "jewish", "slur", "trope", "about", "israel", "excerpt", "human_label"]
     for day, rows in rows_by_day.items():
+        if not rows and not os.path.exists(os.path.join(a.out, "daily", day[:4], f"{day}.csv")):
+            continue
         path = os.path.join(a.out, "daily", day[:4], f"{day}.csv")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         old = {}
         if os.path.exists(path):  # сохраняем ручную разметку при повторном запуске
             for r in csv.DictReader(open(path, encoding="utf-8")):
-                old[(r["channel"], r["post_id"])] = r
+                key = (r["channel"], r["post_id"])
+                # пост пересмотрен в этом запуске и больше не находка (правка словаря) — убираем,
+                # если человек его ещё не разметил
+                if key in scanned and not r.get("human_label"):
+                    continue
+                old[key] = r
         for r in rows:
             prev = old.get((r["channel"], str(r["post_id"])))
             if prev:
